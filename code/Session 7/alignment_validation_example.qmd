@@ -1,0 +1,182 @@
+---
+title: "Example Code: Alignment & Validation"
+format: html
+author: Dino Noah Wildi
+---
+
+In Week 7, we have discussed Krippendorff's Alpha and common machine learning metrics (accuracy, precision, recall, and F1-scores). In this code snippet, we will look at how to technically implement these things in R. You will see how to use some of these functions in a real workflow in Session 8, when we train and evaluate a Naive Bayes classifier. 
+
+For this example, we assume two supervised tasks:  
+- Assigning categories to documents. We are using abstract categories (A, B, and C), but you could imagine those to be something like topics of interest (with C as an "other" category), types of speech, or anything else you might want to annotate and measure. These are typical examples of a **nominal** variable, i.e. values that do not come with an ordering.
+- Assigning a value scale from 1 to 5. You can imagine this as any sort of scale that is not directly measurable (e.g. patriotism, left-right positioning, populism, ...). This is an example of an **ordinal** variable, i.e. data that is ordered, but the distance between data points is not clearly defined (i.e. we do not know for sure what the distance between 1 and 2 means).
+
+## Package requirements
+This code will use two additional packages that we have not used so far: ```irr``` (for annotator alignment) and ```MLmetrics``` (for machine learning metrics). If you are running this test code, install these packages if required before proceeding.
+
+We also use ```here``` to make sure the csv file used for example data can be loaded on your laptop. Make sure you install that package as well. In your own code, you will not use this.
+
+```{r}
+#| message: false
+
+library(tidyverse)
+library(irr)
+library(MLmetrics)
+
+# This is only for GitHub purposes and can be omitted in your code:
+library(here)
+```
+
+## Annotation and alignment
+
+Annotation refers to the assignment of values to observations. In the context of QTA, this usually means assigning a value to every document. However, annotation can also be used in other contexts and works the same way there - for example, a medical ML application might have human experts annotate photos of tumors with whether they are malicious or not to train a model to detect that.
+
+In our example, we assume that every document has been annotated by three human annotators. Annotation happens typically on its own platform. For a simple project with few annotators (e.g. your term paper or bachelor thesis), you could use something like Excel, although it quickly gets unwieldy. Larger projects that use multiple annotators usually use a kind of annotation platform hosted online. In either case, you typically receive a .csv file or similar that you need to import into R.
+
+Here, we assume annotation has happened off-site and the data is stored in "exampledata.csv". This example data is largely randomly generated, so we do not expect alignment to be very high.
+
+NOTE: Usually, the command you use is ```read_csv()```. We use ```read_csv2()``` because this file has been created using my Excel, which is set to German. For some reason (unknown to me), German system language creates CSVs separated by ; rather than , which is the settings ```read_csv2()``` uses. We will discuss this in more depth in Sessions 11 and 12.
+
+```{r}
+humancodes <- read_csv2(here("code", "Session 7", "example_data.csv"))
+
+# The above code is specific to a shared GitHub repository. Below is how this would look in a normal project where you have R project, data, and code in the same folder (in this case you do not need to use here at all):
+# humancodes <- read_csv("example_data.csv")
+
+head(humancodes)
+```
+
+In order to calculate alignment, we require matrices that have the observations in the columns and the coders in the rows, i.e. we need to make separate datasets for each variable and convert them to wide format. We also want to keep the long format for the gold standard/Ground Truth dataset.
+
+```{r}
+human_class_wide <- humancodes |> 
+  select(doc_id, username, category) |> 
+  pivot_wider(names_from = doc_id,
+              values_from = category) |>
+  select(-username) |> 
+  as.matrix()
+
+human_scale_wide <- humancodes |> 
+  select(doc_id, username, scale) |> 
+  pivot_wider(names_from = doc_id,
+              values_from = scale) |>
+  select(-username) |> 
+  as.matrix()
+```
+
+We can now calculate agreement with the ```kripp.alpha()``` function from the ```irr``` package:
+
+```{r}
+kripp.alpha(human_class_wide, "nominal")
+kripp.alpha(human_scale_wide, "ordinal")
+```
+
+The IRR package is written for psychologists, which is why it uses a bit non-standard (for our purposes) terminology. "Raters" corresponds to our "coders", "Subjects" corresponds to our "documents". We can see that we have 30 documents and 3 raters (as we should), and alphas that are both fairly low. As the data is pseudo-random, this is just what we expect.
+
+## Validation
+
+Let's assume we have used our data to train some machine learning model to predict those two variables, and assess how well our model did. For this, we first need to determine Ground Truth. When we have multiple annotators, we have to figure out a way to determine the correct labels. One common way to do so is to determine "true" labels by majority decision. If all three annotators disagree with each other, we will choose a label at random (this isn't ideal, but for demonstration purposes it will do). For the second variable - the scale - we will average the labels chosen by coders, and round the result to a full number.
+
+```{r}
+humancodes_testset <- humancodes |> 
+  group_by(doc_id) |> 
+  summarise(
+    category = names(sort(table(category), decreasing = TRUE))[1], # Dont worry about understanding this line
+    scale = round(mean(scale, na.rm = T), 0)
+  )
+
+head(humancodes_testset)
+```
+
+These are our ground truth labels. Let's make up some fictional results from a model (these are completely random - don't worry about how the next code chunk works, all you have to know is that it makes up randomized labels for our documents):
+
+```{r}
+# Setting a seed so the random results will be consistent across runs:
+set.seed(2)
+
+# Generating fake results
+fakeresults <- tibble(
+  doc_id = seq(1,30),
+  pred_category = sample(c("A", "B", "C"), size = 30, replace = T),
+  pred_scale = round(runif(30, 1, 5))
+)
+
+head(fakeresults)
+```
+
+We want to calculate precision, recall, and F1 scores (although the MLmetrics package also allows for other measures such as accuracy). We could in theory do this just by calling the respective vectors (```humancodes_testset$category``` and ```fakeresults$pred_category```) - in fact, the example in the documentation will show this. However, I prefer merging the two dataframes to make sure they are correctly aligned:
+
+```{r}
+validation <- left_join(humancodes_testset, fakeresults)
+```
+
+Now we know that the documents match up, and can calculate our alignments. For category "A", this would look like this:
+
+```{r}
+precision_a <- Precision(validation$category, validation$pred_category, positive = "A")
+recall_a <- Recall(validation$category, validation$pred_category, positive = "A")
+f1_a <- F1_Score(validation$category, validation$pred_category, positive = "A")
+
+tibble(cat = "A", precision = precision_a, recall = recall_a, f1 = f1_a) |> 
+  print()
+```
+
+This gets a bit cumbersome with many categories, so we want to use a loop here:
+
+```{r}
+metrics <- tibble() # this creates an empty tibble we will fill in the loop
+
+categories <- unique(validation$category) # This creates a vector with all unique categories
+
+for(cat in categories){
+  
+  # Calculate all the metrics
+  prec <- Precision(validation$pred_category,
+                    validation$category,
+                    positive = cat)
+  rec <- Recall(validation$pred_category,
+                validation$category,
+                positive = cat)
+  f1 <- F1_Score(validation$pred_category,
+                 validation$category,
+                 positive = cat)
+  
+  # Create a temporary tibble with our outputs
+  tmp <- tibble(category = cat, precision = prec, recall = rec, f1 = f1)
+  
+  # Bind our temporary tibble with our output
+  metrics <- bind_rows(metrics, tmp)
+  
+  # Deleting the temporary tibble again (technically not necessary but cleaner)
+  rm(tmp)
+
+}
+
+# Print results:
+print(metrics)
+
+# Let's calculate Macro-F1 too - remember this is the mean of all F1 scores
+print(mean(metrics$f1))
+```
+
+Our F1 scores are not great - that makes sense, given that we are using random results!
+
+Our other variable (scale) is an ordinal variable. Here, F1 does not make sense: it will not consider the difference between a situation where the model rated a text as a 1 and the ground truth is 2 (so the model was not THAT far off), or one where the model rated a text as 5 and the ground truth is 1 (so we are way off). To fix that, we can do one of two things. A simple thing to do would be the mean average error (MAE) - how far off is the model on average?
+
+```{r}
+validation <- mutate(validation,
+                     scale_error = abs(pred_scale - scale))
+
+mae <- mean(validation$scale_error)
+print(mae)
+```
+
+On average, our model is off by approximately 1 point. However, this doesn't tell us much about where the error comes from - is it consistently 1 point off or is it way off on some specific cases? And is it better than random guessing? Usually, we use a metric called "Quadratic weighted Kappa". This metric works similar to Krippendorff's Alpha in that it also returns values that compare the results to random guessing. We can calculate it like this:
+
+```{r}
+kappa <- select(validation, scale, pred_scale) |> 
+  kappa2(weight = "squared")
+
+print(kappa)
+```
+
+Our Kappa value is positive, but not by a whole lot. This is not surprising - we got somewhat lucky on the "dice roll" (if we were to repeat this exercise 1000 times with no fixed seed, we would see Kappa tend towards 0). A real Kappa value should be around 0.65 or better, similar to Krippendorffs Alpha.
