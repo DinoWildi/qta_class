@@ -1,0 +1,26 @@
+---
+title: "Lab Assignment Week 8"
+author: "Dino Wildi"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(quanteda)
+library(quanteda.textmodels)
+library(MLmetrics)
+```
+
+1) Load the ```data_corpus_moviereviews``` dataset. This corpus contains 2000 movie reviews. Look at the data itself and the document variables using ```head()```. We are going to use the "sentiment" document variable to train the model to detect positive and negative reviews respectively.
+
+2) Tokenize the reviews. Remove punctuation, but not stopwords. Create a DFM and print the top 10 features overall.
+
+3) Randomly split the DFM you just created into two DFMs: One containing a training set with 1600 documents, and one test set with 400 documents. You do not need to print any results here.
+
+4) Train a Naive Bayes classifier on the training set. Print the estimated feature scores of the first few words by calling ```summary()``` on your trained model object.
+
+5) Run the NB classifier you just trained on your test set. Create a confusion matrix by calling ```table()```.
+
+6) Use the Precision, Recall, and F1_Score functions from the ```MLmetrics``` package to calculate the performance of your model. Check last week's example code for help.
+NOTE: This is a slightly different approach than in the quanteda tutorial, which uses ```caret```. Caret is an outdated package, so we use MLmetrics instead.
+
