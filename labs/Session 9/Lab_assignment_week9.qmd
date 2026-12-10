@@ -1,0 +1,38 @@
+---
+title: "Lab assignment Session 9"
+format: html
+author: Dino Wildi
+---
+
+```{r}
+library(tidyverse)
+library(quanteda)
+library(quanteda.textmodels)
+```
+
+For this session, you will be working with manifesto and press release data relating to the German Bundestag election of 2025. You need to load this data first. If you have cloned the GitHub repository, execute the following chunk:
+
+```{r}
+load(here::here("labs", "Session 9", "session9_data.RData"))
+```
+
+If you are downloading the files manually, make sure you downloaded the file "session9_data.RData" from GitHub (it is unfortunately not possible to put a .RData file into Moodle). You then have to copy-paste the file path where you have saved the file into the ```load``` command and then execute the chunk below:
+
+```{r}
+#load("your filepath here")
+```
+
+Run ```head(manicorp)``` and ```head(presscorp)``` to verify you have successfully loaded the data. The manicorp file contains the 2025 party manifestos of six German parties (Union, SPD, Greens, Linke, AfD, and BSW). In its document variables, you find the left-right position of those parties according to the most recent version of the Chapel Hill Expert Survey (CHES). The presscorp file contains press releases from those parties from the 2025 campaign period.
+
+## Wordscores
+
+1) Create a DFM for each of those two corpora (do not merge them, create two separate DFMs!), with punctuation, symbols, and stopwords removed. Remember that the texts we are working with are in German, so you have to remove German stopwords. Use ```textmodels_wordscores()``` to apply the Wordscores algorithm to the manifestos, using the document variable "lrscore" as your reference scores. Print the ```summary()``` output of the model object you created.
+
+2) Group the DFM for the press releases and run ```predict()``` on it to scale the press releases, using the Wordscores model fitted to the manifestos without any rescaling. Re-run the prediction, this time rescaled according to the original Laver/Garry/Benoit paper (the "lbg" option).
+
+## Wordfish
+
+3) Run a Wordfish model (using ```textmodel_wordfish()```) on the manifestos. Print the ```summary()``` output of the model. What do you notice comparing it to the scale we got from Wordscores?
+
+4) You can directly access the features and parameters of the wordfish model with the dollar sign. Create a tibble of all features and their beta scores. Print the 15 highest and lowest beta scores (i.e. the most positively and negatively scored words). What do you think we have measured here?
+
