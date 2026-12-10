@@ -1,0 +1,74 @@
+---
+title: "Lab Assignment Week 8"
+author: "Dino Wildi"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(quanteda)
+library(quanteda.textmodels)
+library(MLmetrics)
+```
+
+1) Load the ```data_corpus_moviereviews``` dataset. This corpus contains 2000 movie reviews. Look at the data itself and the document variables using ```head()```. We are going to use the "sentiment" document variable to train the model to detect positive and negative reviews respectively.
+
+```{r}
+movies <- data_corpus_moviereviews
+
+head(movies)
+head(docvars(movies))
+```
+
+2) Tokenize the reviews. Remove punctuation, but not stopwords. Create a DFM and print the top 10 features overall.
+
+```{r}
+toks <- tokens(movies,
+               remove_punct = T)
+
+dfmat_movies <- dfm(toks)
+
+topfeatures(dfmat_movies, 10)
+```
+
+3) Randomly split the DFM you just created into two DFMs: One containing a training set with 1600 documents, and one test set with 400 documents. You do not need to print any results here.
+
+```{r}
+train_ids <- sample(dfmat_movies$id2, 1600)
+
+movies_train <- dfm_subset(dfmat_movies,
+                           dfmat_movies$id2 %in% train_ids)
+movies_test <- dfm_subset(dfmat_movies,
+                          !(dfmat_movies$id2 %in% train_ids))
+```
+
+4) Train a Naive Bayes classifier on the training set. Print the estimated feature scores of the first few words by calling ```summary()``` on your trained model object.
+
+```{r}
+movie_classifier <- textmodel_nb(movies_train,
+                                 movies_train$sentiment)
+summary(movie_classifier)
+```
+
+5) Run the NB classifier you just trained on your test set. Create a confusion matrix by calling ```table()```.
+
+```{r}
+movies_pred <- predict(movie_classifier, newdata = movies_test)
+
+movies_test$predicted <- movies_pred
+
+table(movies_test$sentiment, movies_test$predicted)
+```
+
+6) Use the Precision, Recall, and F1_Score functions from the ```MLmetrics``` package to calculate the performance of your model. Check last week's example code for help.
+NOTE: This is a slightly different approach than in the quanteda tutorial, which uses ```caret```. Caret is an outdated package, so we use MLmetrics instead.
+
+```{r}
+metrics <- tibble("Precision" = Precision(movies_test$sentiment, movies_test$predicted),
+                  "Recall" = Recall(movies_test$sentiment, movies_test$predicted),
+                  "F1" = F1_Score(movies_test$sentiment, movies_test$predicted, positive = "pos"))
+
+print(metrics)
+```
+
+BONUS TASK 7) Create another DFM where you remove stop words and stem all words. Train and test the model again as you just did. Does this improve the results?
