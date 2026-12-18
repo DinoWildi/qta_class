@@ -30,9 +30,12 @@ Run ```head(manicorp)``` and ```head(presscorp)``` to verify you have successful
 
 2) Group the DFM for the press releases and run ```predict()``` on it to scale the press releases, using the Wordscores model fitted to the manifestos without any rescaling. Re-run the prediction, this time rescaled according to the original Laver/Garry/Benoit paper (the "lbg" option).
 
+We can clearly see the tendency towards the middle present in the original values - the range is extremely narrow compared to the reference scores. After rescaling, we can see a wider range that resembles the reference score. Overall, this implies a pretty valid measure (not surprising, given Wordscores is a very established algorithm).
+
 ## Wordfish
 
 3) Run a Wordfish model (using ```textmodel_wordfish()```) on the manifestos. Print the ```summary()``` output of the model. What do you notice comparing it to the scale we got from Wordscores?
 
-4) You can directly access the features and parameters of the wordfish model with the dollar sign. Create a tibble of all features and their beta scores. Print the 15 highest and lowest beta scores (i.e. the most positively and negatively scored words). What do you think we have measured here?
+The theta estimates group AfD, BSW, and Linke together on one side and Grüne, SPD and Union on the other. While within each group there is a bit of a left-right ordering (although "reversed" from the Wordscores model), we separate the traditional mainstream parties from the newer parties that have never been in government. Most likely, we are tracing some form of populism or anti-government rhetoric.
 
+4) You can directly access the features and parameters of the wordfish model with the dollar sign. Create a tibble of all features and their beta scores. Print the 15 highest and lowest beta scores (i.e. the most positively and negatively scored words). What do you think we have measured here?
