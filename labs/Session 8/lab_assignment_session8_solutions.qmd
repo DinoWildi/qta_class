@@ -72,3 +72,42 @@ print(metrics)
 ```
 
 BONUS TASK 7) Create another DFM where you remove stop words and stem all words. Train and test the model again as you just did. Does this improve the results?
+
+```{r}
+toks_2 <- toks |> 
+  tokens_remove(stopwords("en")) |> 
+  tokens_tolower() |> 
+  tokens_wordstem()
+
+dfmat_2 <- dfm(toks_2)
+
+# We reuse the sample call to make sure we train on the same reviews
+movies_train_2 <- dfm_subset(dfmat_2,
+                             dfmat_2$id2 %in% train_ids)
+movies_test_2 <- dfm_subset(dfmat_2,
+                            !(dfmat_2$id2 %in% train_ids))
+
+# Training the model
+movie_classifier_2 <- textmodel_nb(movies_train_2,
+                                   movies_train_2$sentiment)
+
+# Predicting the test set
+movies_pred_2 <- predict(movie_classifier_2, newdata = movies_test_2)
+
+movies_test_2$predicted <- movies_pred_2
+
+# Confusion table
+table(movies_test_2$sentiment, movies_test_2$predicted)
+
+# Creating a comparison of measures
+metrics_2 <- tibble("Precision" = Precision(movies_test_2$sentiment, movies_test_2$predicted),
+                    "Recall" = Recall(movies_test_2$sentiment, movies_test_2$predicted),
+                    "F1" = F1_Score(movies_test_2$sentiment, movies_test_2$predicted, 
+                                    positive = "pos"))
+
+metrics <- bind_rows(metrics, metrics_2)
+
+print(metrics)
+```
+
+We have ever so slightly improved recall, but lost a bit of precision. The F1-score is 0.002 lower, which is negligible. We can conclude that for this particular job, there is no meaningful difference between the two options. This makes sense since most stopwords are likely evenly distributed between positive and negative reviews. In this case, I would probably choose the first model (with stopwords included) - partially because F1 is a tiny bit better, but more importantly because the errors are more evenly distributed (i.e. precision and recall are more similar), which I generally prefer.
